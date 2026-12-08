@@ -9,8 +9,6 @@
     <div class="column">
       <div class="is-flex is-justify-content-flex-end is-align-items-center is-flex-wrap-wrap list-header-actions">
         <div v-if="jobs && jobs.length && (!small || (totalJobs && totalJobs > perPage))" class="mr-3 has-text-right">
-          <span v-if="totalJobs && totalJobs > perPage">{{ (page - 1) * perPage + 1 }} -
-            {{ Math.min(page * perPage, totalJobs) }} of</span>
           {{ totalJobs }} jobs
         </div>
         <div class="seg-tabs state-filter my-2">
@@ -133,9 +131,14 @@
     </tbody>
   </table>
   </div>
-  <pagination v-if="totalJobs && totalJobs > perPage" v-model="page" class="pagination is-centered mt-4"
-    :total-page="Math.ceil(totalJobs / perPage)" :max-page="6">
-  </pagination>
+  <nav v-if="totalJobs && totalJobs > perPage" class="pagination is-centered mt-4" role="navigation" aria-label="pagination">
+    <ul class="pagination-list">
+      <li><button class="pagination-link" :disabled="page.order === 'desc' && !page.cursor" @click="goTo('desc')">Newest</button></li>
+      <li><button class="pagination-link" :disabled="!previousCursors.length" @click="goPrevious">Previous</button></li>
+      <li><button class="pagination-link" :disabled="!nextCursor" @click="goNext">Next</button></li>
+      <li><button class="pagination-link" :disabled="page.order === 'asc' && !page.cursor" @click="goTo('asc')">Oldest</button></li>
+    </ul>
+  </nav>
   <progress v-if="loadingJobs" class="progress is-small is-info my-0" max="100"></progress>
   </div>
 </template>
@@ -184,6 +187,10 @@ const props = defineProps({
     type: Number,
     default: undefined,
   },
+  nextCursor: {
+    type: String as PropType<string | null>,
+    default: null,
+  },
   title: {
     type: String,
     default: undefined,
@@ -219,10 +226,24 @@ const stateFilters = computed(() => {
   return !props.states || props.states.length >= 2 ? [{ state: null, label: 'All' }, ...shown] : shown;
 });
 const changeState = (newState: number | null) => {
-  page.value = 1;
+  goTo(page.value.order);
   state.value = newState;
 }
-const page = defineModel<number>('page', { default: 1 })
+const page = defineModel<JobsPage>('page', { default: newestJobsPage })
+
+// Cursors of the pages before this one, for Previous.
+const previousCursors = ref<Array<string | null>>([]);
+const goTo = (order: JobsPage['order']) => {
+  previousCursors.value = [];
+  page.value = { order, cursor: null };
+};
+const goNext = () => {
+  previousCursors.value.push(page.value.cursor);
+  page.value = { ...page.value, cursor: props.nextCursor };
+};
+const goPrevious = () => {
+  page.value = { ...page.value, cursor: previousCursors.value.pop() ?? null };
+};
 
 // Full-row navigation with support for Ctrl/Cmd/middle-click
 const navigateToJob = (address: string, event: MouseEvent) => {

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <DeploymentList :per-page="limit" :total-jobs="limit" v-model:page="page" v-model:state="state"
+    <DeploymentList :per-page="limit" :total-jobs="limit" v-model:state="state"
       :loading-jobs="loadingJobs" title="Latest Jobs" :jobs="jobs ? jobs.jobs : null" :small="true">
     </DeploymentList>
     <div class="has-text-right mt-auto pt-2">
@@ -17,7 +17,6 @@
 import { onBeforeUnmount } from 'vue';
 import DeploymentList from "~/components/List/DeploymentList.vue";
 
-const page: Ref<number> = ref(1);
 const state: Ref<number | null> = ref(null);
 const jobStateMapping: any = {
   0: 'QUEUED',
@@ -26,7 +25,7 @@ const jobStateMapping: any = {
   3: 'STOPPED',
 };
 const limit: Ref<number> = ref(10);
-const jobsUrl = computed(() => { return `/api/jobs?limit=${limit.value}&offset=${(page.value - 1) * limit.value}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ''}` })
+const jobsUrl = computed(() => { return `/api/jobs?limit=${limit.value}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ''}` })
 watch(jobsUrl, () => {
   console.log('resetting jobs..')
   jobs.value = null
