@@ -15,6 +15,7 @@
     <DeploymentList
       :per-page="limit"
       :total-jobs="totalJobs"
+      :next-cursor="jobs?.nextCursor"
       v-model:page="page"
       v-model:state="state"
       :loading-jobs="loadingJobs"
@@ -36,13 +37,11 @@ const { params } = useRoute();
 const address: Ref<string> = ref(params.id as string);
 
 // Job list data - jobs posted by this deployer
-const page: Ref<number> = ref(1);
+const page = ref<JobsPage>(newestJobsPage());
 const state: Ref<number | null> = ref(null);
 const limit: Ref<number> = ref(10);
 const jobsUrl: ComputedRef<string> = computed(() => {
-  return `/api/jobs?limit=${limit.value}&offset=${
-    (page.value - 1) * limit.value
-  }${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ""}${
+  return `/api/jobs?limit=${limit.value}${jobsPageQuery(page.value)}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ""}${
     "&poster=" + address.value
   }`;
 });
@@ -50,6 +49,7 @@ const jobsUrl: ComputedRef<string> = computed(() => {
 interface JobsResponse {
   totalJobs: number;
   jobs: any[];
+  nextCursor?: string | null;
 }
 
 const { data: jobs, pending: loadingJobs } = useAPI(

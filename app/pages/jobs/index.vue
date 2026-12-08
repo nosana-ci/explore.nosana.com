@@ -5,7 +5,7 @@
     </div>
     <div class="box">
 
-      <DeploymentList :per-page="limit" :total-jobs="jobs ? jobs.totalJobs : null" v-model:page="page"
+      <DeploymentList :per-page="limit" :total-jobs="jobs ? jobs.totalJobs : null" :next-cursor="jobs?.nextCursor" v-model:page="page"
         v-model:state="state" :loading-jobs="loadingJobs" :jobs="jobs ? jobs.jobs : null">
       </DeploymentList>
     </div>
@@ -17,7 +17,7 @@
 import { onBeforeUnmount } from 'vue';
 import DeploymentList from "~/components/List/DeploymentList.vue";
 import Search from "~/components/Search.vue";
-const page: Ref<number> = ref(1);
+const page = ref<JobsPage>(newestJobsPage());
 const state: Ref<number | null> = ref(null);
 const jobStateMapping: any = {
   0: 'QUEUED',
@@ -26,7 +26,7 @@ const jobStateMapping: any = {
   3: 'STOPPED',
 };
 const limit: Ref<number> = ref(17);
-const jobsUrl = computed(() => { return `/api/jobs?limit=${limit.value}&offset=${(page.value - 1) * limit.value}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ''}` })
+const jobsUrl = computed(() => { return `/api/jobs?limit=${limit.value}${jobsPageQuery(page.value)}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ''}` })
 watch(jobsUrl, () => {
   jobs.value = null
 })
