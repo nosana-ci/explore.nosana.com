@@ -114,7 +114,7 @@
           </div>
         </div>
 
-        <DeploymentList :per-page="limit" :total-jobs="jobs ? jobs.totalJobs : null" v-model:page="page"
+        <DeploymentList :per-page="limit" :total-jobs="jobs ? jobs.totalJobs : null" :next-cursor="jobs?.nextCursor" v-model:page="page"
           v-model:state="state" :loading-jobs="loadingJobs" title="All Jobs for this GPU"
           :jobs="jobs ? jobs.jobs : []">
         </DeploymentList>
@@ -162,7 +162,7 @@ const hostPaymentUsd = computed(() => {
   return usdPricePerHour.value ? usdPricePerHour.value / 1.1 : null;
 });
 
-const page = ref<number>(1)
+const page = ref<JobsPage>(newestJobsPage())
 const state = ref<number | null>(null)
 const jobStateMapping: Record<number, string> = {
   0: 'QUEUED',
@@ -174,10 +174,10 @@ const limit = ref<number>(10)
 
 const jobsUrl = computed(() => {
   const stateStr = state.value !== null ? `&state=${jobStateMapping[state.value]}` : ''
-  return `/api/jobs?limit=${limit.value}&offset=${(page.value - 1) * limit.value}${stateStr}&market=${marketId.value}`
+  return `/api/jobs?limit=${limit.value}${jobsPageQuery(page.value)}${stateStr}&market=${marketId.value}`
 })
 interface JobInfo { address: string; usdRewardPerHour?: number | null; timeStart?: number; timeEnd?: number; timeout?: number; state?: number | string; node?: string; }
-interface JobsApiResponse { jobs: JobInfo[]; totalJobs: number; }
+interface JobsApiResponse { jobs: JobInfo[]; totalJobs: number; nextCursor?: string | null; }
 const { data: jobs, pending: loadingJobs } = useAPI(jobsUrl, {
   watch: [jobsUrl],
   default: () => ({ jobs: [], totalJobs: 0 }) as JobsApiResponse

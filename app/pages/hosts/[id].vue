@@ -29,6 +29,7 @@
     <DeploymentList
       :per-page="limit"
       :total-jobs="totalJobs"
+      :next-cursor="jobs?.nextCursor"
       v-model:page="page"
       v-model:state="state"
       :loading-jobs="loadingJobs"
@@ -88,7 +89,7 @@ const benchmarkMarketId = computed(() => {
 });
 
 // Job list data - moved from HostInfo
-const page: Ref<number> = ref(1);
+const page = ref<JobsPage>(newestJobsPage());
 const state: Ref<number | null> = ref(null);
 const jobStateMapping: Record<number, string> = {
   0: "QUEUED",
@@ -98,9 +99,7 @@ const jobStateMapping: Record<number, string> = {
 };
 const limit: Ref<number> = ref(10);
 const jobsUrl: ComputedRef<string> = computed(() => {
-  return `/api/jobs?limit=${limit.value}&offset=${
-    (page.value - 1) * limit.value
-  }${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ""}${
+  return `/api/jobs?limit=${limit.value}${jobsPageQuery(page.value)}${state.value !== null ? `&state=${jobStateMapping[state.value]}` : ""}${
     "&node=" + address.value
   }`;
 });
@@ -108,6 +107,7 @@ const jobsUrl: ComputedRef<string> = computed(() => {
 interface JobsResponse {
   totalJobs: number;
   jobs: any[];
+  nextCursor?: string | null;
 }
 
 const { data: jobs, pending: loadingJobs } = useAPI(
