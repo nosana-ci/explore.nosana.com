@@ -305,7 +305,7 @@ const metricFields: MetricField[] = [
   {
     key: "cudaVersion",
     label: "CUDA Version",
-    paths: ["metrics.gpu.runtime_version", "metrics.cuda_runtime_version"],
+    paths: ["metrics.gpu.cuda_driver_version", "metrics.cuda_driver_version"],
   },
   {
     key: "cpu",
