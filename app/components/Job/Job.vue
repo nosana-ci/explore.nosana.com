@@ -673,9 +673,7 @@ const combinedSpecs = computed<CombinedSpecs | null>(() => {
   const metricCudaVersion =
     nodeInfoData?.gpus?.cuda_driver_version ??
     metrics.gpu?.cuda_driver_version ??
-    metrics.gpu?.runtime_version ??
     metrics.cuda_driver_version ??
-    metrics.cuda_runtime_version ??
     nodeSpecs.value.cudaVersion;
   const metricSystemEnvironment =
     nodeInfoData?.system_environment ?? metrics.system_environment ?? nodeSpecs.value.systemEnvironment;
