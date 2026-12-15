@@ -46,7 +46,7 @@
       <tr v-else-if="!jobs.length">
         <td colspan="5">No jobs</td>
       </tr>
-      <tr v-for="job in jobs" v-else :key="job.address" class="clickable-row" @click="navigateToJob(job.address, $event)" @auxclick="navigateToJob(job.address, $event)">
+      <tr v-for="job in shownJobs" v-else :key="job.address" class="clickable-row" @click="navigateToJob(job.address, $event)" @auxclick="navigateToJob(job.address, $event)">
         <td>
           <NuxtLink :to="`/jobs/${job.address}`" class="clickable-row-link">
             <span class="clickable-row-cell-content is-family-monospace address has-text-black">
@@ -133,12 +133,20 @@
   </div>
   <nav v-if="totalJobs && totalJobs > perPage" class="pagination is-centered mt-4" role="navigation" aria-label="pagination">
     <ul class="pagination-list">
-      <li><button class="pagination-link" :disabled="page.order === 'desc' && !page.cursor" @click="goTo('desc')">Newest</button></li>
-      <li><button class="pagination-link" :disabled="!previousCursors.length" @click="goPrevious">Previous</button></li>
-      <li><button class="pagination-link" :disabled="!nextCursor" @click="goNext">Next</button></li>
-      <li><button class="pagination-link" :disabled="page.order === 'asc' && !page.cursor" @click="goTo('asc')">Oldest</button></li>
+      <li><button class="pagination-link" :disabled="page.order === 'desc' && index === 0" @click="goTo('desc')">Newest</button></li>
+      <li><button class="pagination-link" :disabled="!canGo(page.order === 'desc' ? 'back' : 'forward')" @click="go(page.order === 'desc' ? 'back' : 'forward')">Previous</button></li>
+      <li>
+        <span class="page-jump">
+          Page
+          <input v-model.number="jumpInput" class="input is-small" type="number" min="1" :max="totalPages" aria-label="Page number" @keydown.enter.prevent="jumpTo(jumpInput)">
+          of {{ totalPages }}
+        </span>
+      </li>
+      <li><button class="pagination-link" :disabled="!canGo(page.order === 'desc' ? 'forward' : 'back')" @click="go(page.order === 'desc' ? 'forward' : 'back')">Next</button></li>
+      <li><button class="pagination-link" :disabled="page.order === 'asc' && index === 0" @click="goTo('asc')">Oldest</button></li>
     </ul>
   </nav>
+  <p v-if="jumpError" class="help is-danger has-text-centered">{{ jumpError }}</p>
   <progress v-if="loadingJobs" class="progress is-small is-info my-0" max="100"></progress>
   </div>
 </template>
@@ -231,18 +239,54 @@ const changeState = (newState: number | null) => {
 }
 const page = defineModel<JobsPage>('page', { default: newestJobsPage })
 
-// Cursors of the pages before this one, for Previous.
-const previousCursors = ref<Array<string | null>>([]);
-const goTo = (order: JobsPage['order']) => {
-  previousCursors.value = [];
-  page.value = { order, cursor: null };
+// Pages are walked from the newest end (desc) or the oldest end (asc). index counts
+// pages from that end; history holds the pages walked through, for going back.
+const index = ref(0);
+const jumpError = ref('');
+const history = ref<Array<{ page: JobsPage; index: number }>>([]);
+const totalPages = computed(() => Math.max(1, Math.ceil((props.totalJobs ?? 0) / props.perPage)));
+const pageNumber = computed(() => (page.value.order === 'desc' ? index.value + 1 : totalPages.value - index.value));
+
+const show = (next: JobsPage, nextIndex: number, keepHistory = false) => {
+  if (!keepHistory) history.value = [];
+  jumpError.value = '';
+  index.value = nextIndex;
+  page.value = next;
 };
-const goNext = () => {
-  previousCursors.value.push(page.value.cursor);
-  page.value = { ...page.value, cursor: props.nextCursor };
+const goTo = (order: JobsPage['order']) => show({ order, cursor: null, offset: 0 }, 0);
+
+// Pages from the oldest end arrive oldest first; show every page newest first.
+const shownJobs = computed(() => (page.value.order === 'asc' && props.jobs ? [...props.jobs].reverse() : props.jobs));
+
+const canGo = (direction: 'forward' | 'back') => (direction === 'forward' ? !!props.nextCursor : index.value > 0);
+const go = (direction: 'forward' | 'back') => {
+  if (direction === 'forward') {
+    history.value.push({ page: page.value, index: index.value });
+    show({ ...page.value, cursor: props.nextCursor, offset: 0 }, index.value + 1, true);
+  } else {
+    const previous = history.value.pop();
+    // Without history this page was opened by offset, so the one before it can be too.
+    if (previous) show(previous.page, previous.index, true);
+    else show({ ...page.value, cursor: null, offset: (index.value - 1) * props.perPage }, index.value - 1);
+  }
 };
-const goPrevious = () => {
-  page.value = { ...page.value, cursor: previousCursors.value.pop() ?? null };
+
+// A page can be opened by number when it is within MAX_JOBS_OFFSET jobs of either end.
+const jumpInput = ref(1);
+watch(pageNumber, (n) => { jumpInput.value = n; }, { immediate: true });
+const jumpTo = (requested: number) => {
+  const target = Math.min(Math.max(Math.round(requested) || 1, 1), totalPages.value);
+  const fromNewest = target - 1;
+  const fromOldest = totalPages.value - target;
+  if (fromNewest * props.perPage <= MAX_JOBS_OFFSET) {
+    show({ order: 'desc', cursor: null, offset: fromNewest * props.perPage }, fromNewest);
+  } else if (fromOldest * props.perPage <= MAX_JOBS_OFFSET) {
+    show({ order: 'asc', cursor: null, offset: fromOldest * props.perPage }, fromOldest);
+  } else {
+    const reach = Math.floor(MAX_JOBS_OFFSET / props.perPage) + 1;
+    jumpInput.value = pageNumber.value;
+    jumpError.value = `Only the first and last ${reach} pages can be opened by number; use Next and Previous in between.`;
+  }
 };
 
 // Full-row navigation with support for Ctrl/Cmd/middle-click
@@ -341,6 +385,17 @@ watch(() => props.loadingJobs, (isLoading, wasLoading) => {
 .clickable-row-cell-content {
   position: relative;
   z-index: 1;
+}
+
+.page-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0 0.5em;
+
+  .input {
+    width: 5.5em;
+  }
 }
 
 .duration-cell {
